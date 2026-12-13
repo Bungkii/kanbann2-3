@@ -26,21 +26,64 @@ async function getFs() {
 }
 
 /**
- * Direct Supabase client for student authentication operations (hybrid storage).
- * Prefers the server-only service role key so the student_accounts table can be
- * closed to the public anon key (see supabase/migration_security_hardening.sql).
+ * Supabase clients for student account storage, in the order to try them.
+ * The server-only service role key comes first so student_accounts can be closed
+ * to the public anon key (supabase/migration_security_hardening.sql). The anon key
+ * stays as a fallback in case the service key is missing or belongs to another project.
  */
-function getDirectSupabaseClient() {
+function getDirectSupabaseClients() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key || url.includes('placeholder')) return null;
-  try {
-    return createSupabaseClient(url, key, {
-      auth: { persistSession: false },
-    });
-  } catch {
-    return null;
+  if (!url || url.includes('placeholder')) return [];
+  const keys = [process.env.SUPABASE_SERVICE_ROLE_KEY, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY].filter(
+    (k, i, all): k is string => !!k && all.indexOf(k) === i
+  );
+  const clients = [];
+  for (const key of keys) {
+    try {
+      clients.push(createSupabaseClient(url, key, { auth: { persistSession: false } }));
+    } catch {
+      // try the next key
+    }
   }
+  return clients;
+}
+
+function mapAccountRow(r: any): StudentAccount {
+  return {
+    student_id: String(r.student_id),
+    student_no: Number(r.student_no),
+    prefix: r.prefix || '',
+    first_name: r.first_name || '',
+    last_name: r.last_name || '',
+    nickname: r.nickname || '',
+    full_name: r.full_name || '',
+    role: (r.student_id === '30260' ? 'SuperAdmin' : r.role || 'Student') as StudentRole,
+    password: r.password_hash || '',
+    is_first_login: Boolean(r.is_first_login),
+    security_question: r.security_question || undefined,
+    security_answer: r.security_answer_hash || undefined,
+    updated_at: r.updated_at || new Date().toISOString(),
+  };
+}
+
+/**
+ * Reads accounts from Supabase.
+ * Returns the rows, [] if the table is reachable but empty, or null if every key failed.
+ */
+async function readAccountsFromSupabase(): Promise<StudentAccount[] | null> {
+  for (const supabase of getDirectSupabaseClients()) {
+    try {
+      const { data, error } = await supabase.from('student_accounts').select('*').order('student_no', { ascending: true });
+      if (error) {
+        console.warn('[studentAuth] Supabase read failed, trying next key:', error.message);
+        continue;
+      }
+      return (data || []).map(mapAccountRow);
+    } catch (e) {
+      console.warn('[studentAuth] Supabase read threw, trying next key:', e);
+    }
+  }
+  return null;
 }
 
 // ==========================================
@@ -133,7 +176,19 @@ export function toSafeStudentAccount(account: StudentAccount): SafeStudentAccoun
  * Automatically hashes any legacy plaintext passwords on the fly.
  */
 export async function getStudentAccounts(): Promise<StudentAccount[]> {
-  // 1. Try local JSON first (most up-to-date, has is_first_login changes etc.)
+  // 1. Supabase is the source of truth. On Vercel the bundled JSON is a read-only
+  //    snapshot from the repo, so password changes never reach it: reading it first
+  //    made old (default) passwords work and real ones fail.
+  const hasSupabase = getDirectSupabaseClients().length > 0;
+  const remote = hasSupabase ? await readAccountsFromSupabase() : null;
+  if (remote && remote.length > 0) return remote;
+  if (hasSupabase && remote === null && process.env.NODE_ENV === 'production') {
+    // Never authenticate against the stale snapshot in production.
+    console.error('[studentAuth] Supabase unreachable with every key; refusing to fall back to the bundled JSON.');
+    return [];
+  }
+
+  // 2. Local JSON: development without Supabase, or seeding an empty table
   try {
     const fs = await getFs();
     const content = await fs.readFile(ACCOUNTS_FILE, 'utf-8');
@@ -163,34 +218,6 @@ export async function getStudentAccounts(): Promise<StudentAccount[]> {
   } catch {
     // Local JSON not found or unreadable — fall through to Supabase
   }
-
-  // 2. Fallback: try Supabase (no local file — e.g. first deploy or Vercel)
-  const supabase = getDirectSupabaseClient();
-  if (supabase) {
-    try {
-      const { data, error } = await supabase.from('student_accounts').select('*').order('student_no', { ascending: true });
-      if (!error && data && data.length > 0) {
-        return data.map((r: any) => ({
-          student_id: String(r.student_id),
-          student_no: Number(r.student_no),
-          prefix: r.prefix || '',
-          first_name: r.first_name || '',
-          last_name: r.last_name || '',
-          nickname: r.nickname || '',
-          full_name: r.full_name || '',
-          role: (r.student_id === '30260' ? 'SuperAdmin' : (r.role || 'Student')) as StudentRole,
-          password: r.password_hash || '',
-          is_first_login: Boolean(r.is_first_login),
-          security_question: r.security_question || undefined,
-          security_answer: r.security_answer_hash || undefined,
-          updated_at: r.updated_at || new Date().toISOString(),
-        }));
-      }
-    } catch {
-      // Supabase also unavailable
-    }
-  }
-
 
   return [];
 }
@@ -254,10 +281,9 @@ export async function saveStudentAccounts(accounts: StudentAccount[]): Promise<v
   }
 
   // 2. Sync to Supabase (primary storage when FS is unavailable)
-  const supabase = getDirectSupabaseClient();
-  if (supabase) {
-    try {
-      const rows = accounts.map((a) => ({
+  const clients = getDirectSupabaseClients();
+  if (clients.length > 0) {
+    const rows = accounts.map((a) => ({
         student_id: a.student_id,
         student_no: a.student_no,
         prefix: a.prefix,
@@ -272,13 +298,14 @@ export async function saveStudentAccounts(accounts: StudentAccount[]): Promise<v
         security_answer_hash: a.security_answer || null,
         updated_at: a.updated_at,
       }));
-      // Upsert in Supabase — ignore RLS errors gracefully
-      const { error } = await supabase.from('student_accounts').upsert(rows, { onConflict: 'student_id' });
-      if (error) {
-        console.warn('[studentAuth] Supabase upsert warning:', error.message);
+    for (const supabase of clients) {
+      try {
+        const { error } = await supabase.from('student_accounts').upsert(rows, { onConflict: 'student_id' });
+        if (!error) break;
+        console.warn('[studentAuth] Supabase upsert failed, trying next key:', error.message);
+      } catch (e) {
+        console.warn('[studentAuth] Supabase sync threw, trying next key:', e);
       }
-    } catch (e) {
-      console.warn('[studentAuth] Supabase sync failed:', e);
     }
   }
 }
@@ -535,10 +562,10 @@ export async function deleteStudentAccount(
   await saveStudentAccounts(accounts);
 
   // Also delete from Supabase table directly
-  const supabase = getDirectSupabaseClient();
-  if (supabase) {
+  for (const supabase of getDirectSupabaseClients()) {
     try {
-      await supabase.from('student_accounts').delete().eq('student_id', cleanId);
+      const { error } = await supabase.from('student_accounts').delete().eq('student_id', cleanId);
+      if (!error) break;
     } catch (e) {
       console.warn('[studentAuth] Supabase delete failed:', e);
     }

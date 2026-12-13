@@ -105,6 +105,7 @@ export function generateViewport(): Viewport {
 }
 
 import MaintenanceScreen from "@/components/MaintenanceScreen";
+import { isMaintenanceActive } from "@/utils/maintenanceWindow";
 import MotionProvider from "@/components/MotionProvider";
 import { Analytics } from "@vercel/analytics/next";
 
@@ -114,7 +115,12 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const settings = await getSystemSettings();
-  const maintenanceMode = settings.maintenance_mode_enabled === true;
+  // Turns itself off once the end date/time written on the maintenance screen has passed
+  const maintenanceMode = isMaintenanceActive(
+    settings.maintenance_mode_enabled === true,
+    settings.maintenance_date,
+    settings.maintenance_time
+  );
   const announcementEnabled = settings.announcement_enabled === true;
   const announcementText = settings.announcement_text || "";
 
