@@ -102,6 +102,34 @@ export async function getStudentTaskCompletions(
 }
 
 /**
+ * Gets full completion records (with timestamps) for a student. Used by /wrapped.
+ */
+export async function getStudentTaskCompletionRecords(
+  studentId: string
+): Promise<StudentTaskCompletionRecord[]> {
+  const cleanId = (studentId || '').trim();
+  if (!cleanId) return [];
+
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('student_task_completions')
+        .select('student_id, task_id, status, completed_at, updated_at')
+        .eq('student_id', cleanId);
+      if (!error && data && data.length > 0) {
+        return data as StudentTaskCompletionRecord[];
+      }
+    } catch {
+      // Fallback to local
+    }
+  }
+
+  const localRecords = await readLocalCompletions();
+  return localRecords.filter((r) => r.student_id === cleanId);
+}
+
+/**
  * Upserts a completion record for a student and task.
  */
 export async function setStudentTaskCompletion(

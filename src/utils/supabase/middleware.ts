@@ -24,6 +24,7 @@ export async function updateSession(request: NextRequest) {
       pathname.startsWith('/evaluate-boss') ||
       pathname.startsWith('/homework-feed') ||
       pathname.startsWith('/line') ||
+      pathname.startsWith('/wrapped') ||
       pathname.startsWith('/exam-topics'))
   ) {
     return NextResponse.redirect(`https://primjaa.bungkii.app${pathname}`)

@@ -20,8 +20,10 @@ export default function AnnouncementPopup() {
   const [isLoading, setIsLoading] = useState(true);
 
   // Never show popup on parent portal (both on /parent path and kanbann subdomain)
+  // (also hidden on the full-screen /wrapped experience)
   const isParent =
     Boolean(pathname?.startsWith('/parent')) ||
+    Boolean(pathname?.startsWith('/wrapped')) ||
     (typeof window !== 'undefined' &&
       (window.location.hostname.startsWith('kanbann.') ||
         window.location.hostname.includes('parent')));

@@ -4,6 +4,7 @@ import LineBroadcastButtons from '@/components/LineBroadcastButtons';
 import Link from 'next/link';
 import PageTransition from '@/components/PageTransition';
 import { getCurrentStudentSession } from '@/utils/studentAuth';
+import WrappedReadyPopup from '@/components/WrappedReadyPopup';
 
 function getAdminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -23,6 +24,7 @@ export default async function KanbanPage() {
       .in('key', ['primja_status', 'primja_offline_until']),
   ]);
   const isAuthenticated = !!studentSession;
+  const wrappedYear = Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Bangkok', year: 'numeric' }).format(new Date()));
 
   if (error) {
     console.error('Error fetching tasks:', error);
@@ -76,12 +78,26 @@ export default async function KanbanPage() {
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-red-500"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
           </h1>
         </div>
-        {isAuthenticated && <LineBroadcastButtons />}
+        <div className="flex items-center gap-3">
+          {isAuthenticated && (
+            <Link
+              href="/wrapped"
+              className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#3d4fa3] px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#33449a]"
+            >
+              <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+              Wrapped {wrappedYear}
+            </Link>
+          )}
+          {isAuthenticated && <LineBroadcastButtons />}
+        </div>
       </header>
 
       <PageTransition className="flex-1 p-8 overflow-x-auto">
         <KanbanBoard initialTasks={tasks || []} isAuthenticated={isAuthenticated} canAddTask={canAddTask} currentStudent={studentSession} />
       </PageTransition>
+      {studentSession && (
+        <WrappedReadyPopup nickname={studentSession.nickname || studentSession.first_name} year={wrappedYear} />
+      )}
     </div>
   );
 }
