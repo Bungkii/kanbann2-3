@@ -1,13 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, ChevronLeft, ChevronRight, Download, Share2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import styles from './wrapped.module.css';
-import { computeWrappedStats, type CompletionInfo, type WrappedTask } from './stats';
-import { BLUE, CREAM, DotNumber, INK, PAGE_LABELS, PAGE_ORDER, RED, type WrappedStudent } from './Pages';
+import { computeWrappedStats, type CompletionInfo, type WrappedStats, type WrappedTask } from './stats';
+import { BLUE, CountUp, CREAM, DotNumber, INK, PAGE_LABELS, PAGE_ORDER, RED, type WrappedStudent } from './Pages';
 import { renderShareImage } from './shareImage';
 
 type Step =
@@ -22,10 +22,13 @@ const fontMono: CSSProperties = { fontFamily: 'var(--font-wr-mono), ui-monospace
 
 const noopSubscribe = () => () => {};
 
+type Flip = { from: number; to: number; dir: 1 | -1 };
+const FLIP_MS = 780;
+
 // Single passport page: width / height
 const PAGE_RATIO = 0.7;
 const SPREAD_W = `min(94vw, 1120px, calc((100dvh - 190px) * ${PAGE_RATIO * 2}))`;
-const SINGLE_W = `min(90vw, 460px, calc((100dvh - 210px) * ${PAGE_RATIO}))`;
+const SINGLE_W = `min(94vw, 520px, calc((100dvh - 150px) * ${PAGE_RATIO}))`;
 
 function useIsWide() {
   const [wide, setWide] = useState(false);
@@ -40,6 +43,79 @@ function useIsWide() {
 }
 
 // ─────────────────────────────── Scene decoration ───────────────────────────────
+/** Deterministic pseudo-random so server and client draw the same leaves. */
+function rng(seed: number) {
+  let x = seed * 9301 + 49297;
+  return () => {
+    x = (x * 9301 + 49297) % 233280;
+    return x / 233280;
+  };
+}
+
+const LEAF = 'M0 0 C 14 -15, 44 -15, 62 0 C 44 15, 14 15, 0 0 Z';
+
+/** Branches entering from the edges, leaves alternating along each stem. */
+function LeafBranches({ seed }: { seed: number }) {
+  const r = rng(seed);
+  // [startX, startY, angle°, length] in a 1000×700 box
+  const branches: [number, number, number, number][] = [
+    [-20, 40, 28, 420],
+    [-30, 520, -22, 360],
+    [1020, 60, 150, 460],
+    [1030, 470, 200, 380],
+    [560, -30, 100, 260],
+    [300, 730, -75, 240],
+  ];
+  return (
+    <svg viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice">
+      {branches.map(([x0, y0, ang, len], b) => {
+        const rad = (ang * Math.PI) / 180;
+        const leaves = [];
+        const n = Math.round(len / 34);
+        for (let i = 1; i <= n; i++) {
+          const t = i / n;
+          const bend = Math.sin(t * Math.PI) * 30;
+          const x = x0 + Math.cos(rad) * len * t - Math.sin(rad) * bend;
+          const y = y0 + Math.sin(rad) * len * t + Math.cos(rad) * bend;
+          const side = i % 2 ? 1 : -1;
+          const la = ang + side * (38 + r() * 30);
+          const sc = (0.9 + r() * 0.9) * (1 - t * 0.35);
+          leaves.push(<path key={i} d={LEAF} fill="currentColor" transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${la.toFixed(1)}) scale(${sc.toFixed(2)})`} />);
+        }
+        const ex = x0 + Math.cos(rad) * len;
+        const ey = y0 + Math.sin(rad) * len;
+        return (
+          <g key={b}>
+            <path d={`M${x0} ${y0} Q ${(x0 + ex) / 2 - Math.sin(rad) * 30} ${(y0 + ey) / 2 + Math.cos(rad) * 30} ${ex} ${ey}`} stroke="currentColor" strokeWidth="5" fill="none" />
+            {leaves}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function MatGuides() {
+  return (
+    <svg aria-hidden="true" className={styles.matGuides} viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice">
+      <g stroke="currentColor" fill="none" strokeWidth="1.2">
+        <line x1="0" y1="0" x2="700" y2="700" />
+        <line x1="1000" y1="0" x2="300" y2="700" />
+        <line x1="0" y1="700" x2="404" y2="0" strokeDasharray="6 8" />
+        <line x1="1000" y1="700" x2="596" y2="0" strokeDasharray="6 8" />
+        <path d="M 0 120 A 120 120 0 0 0 120 0" />
+        <path d="M 0 200 A 200 200 0 0 0 200 0" strokeDasharray="3 6" />
+        <path d="M 1000 580 A 120 120 0 0 0 880 700" />
+        <path d="M 1000 500 A 200 200 0 0 0 800 700" strokeDasharray="3 6" />
+      </g>
+      <g fill="currentColor" style={{ fontFamily: 'var(--font-wr-mono), monospace', fontSize: 11, fontWeight: 700 }}>
+        <text x="132" y="18">45°</text>
+        <text x="830" y="690">60°</text>
+        <text x="40" y="690" opacity="0.8">SELF-HEALING · A2 · PRIMJA M.2/3</text>
+      </g>
+    </svg>
+  );
+}
 function MatDecor() {
   return (
     <>
@@ -63,14 +139,15 @@ function MatDecor() {
           <span key={i}>{i + 1}</span>
         ))}
       </div>
-      <div aria-hidden="true" className={styles.leaves}>
-        <span style={{ left: '2%', top: '8%', width: '22%', height: '34%', transform: 'rotate(25deg)' }} />
-        <span style={{ left: '14%', top: '52%', width: '18%', height: '30%', transform: 'rotate(-30deg)' }} />
-        <span style={{ left: '62%', top: '-4%', width: '30%', height: '26%', transform: 'rotate(12deg)' }} />
-        <span style={{ left: '80%', top: '30%', width: '20%', height: '40%', transform: 'rotate(-18deg)' }} />
-        <span style={{ left: '40%', top: '70%', width: '28%', height: '24%', transform: 'rotate(40deg)' }} />
-        <span style={{ left: '46%', top: '30%', width: '12%', height: '22%', transform: 'rotate(-50deg)', opacity: 0.6 }} />
+      <MatGuides />
+      <div aria-hidden="true" className={styles.sun} />
+      <div aria-hidden="true" className={`${styles.leafLayer} ${styles.leafFar}`}>
+        <LeafBranches seed={7} />
       </div>
+      <div aria-hidden="true" className={`${styles.leafLayer} ${styles.leafNear}`}>
+        <LeafBranches seed={1} />
+      </div>
+      <div aria-hidden="true" className={styles.vignette} />
     </>
   );
 }
@@ -166,14 +243,149 @@ function NameSticker({ nickname }: { nickname: string }) {
   );
 }
 
+// ─────────────────────────────── Book with 3D page turns ───────────────────────────────
+function PageFace({ p, stats, student, radius }: { p: number; stats: WrappedStats; student: WrappedStudent; radius?: string }) {
+  const PageComp = PAGE_ORDER[p];
+  return (
+    <div className={`${styles.pageBox} relative h-full w-full overflow-hidden`} style={{ borderRadius: radius }}>
+      <PageComp stats={stats} student={student} />
+    </div>
+  );
+}
+
+const LEFT_R = '2% 0 0 2% / 1.4% 0 0 1.4%';
+const RIGHT_R = '0 2% 2% 0 / 0 1.4% 1.4% 0';
+const flipEase = [0.45, 0.05, 0.25, 1] as const;
+
+/** Shade that darkens a face as it lifts off the page. */
+function FlipShade({ from, to, peak }: { from: 'left' | 'right'; to: number; peak: number }) {
+  return (
+    <motion.div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 z-10"
+      style={{ background: `linear-gradient(to ${from === 'left' ? 'right' : 'left'}, rgba(0,0,0,${peak}), rgba(0,0,0,0) 70%)` }}
+      initial={{ opacity: to === 1 ? 0 : 1 }}
+      animate={{ opacity: [to === 1 ? 0 : 1, 1, to] }}
+      transition={{ duration: FLIP_MS / 1000, ease: 'easeInOut' }}
+    />
+  );
+}
+
+function Book({
+  step,
+  flip,
+  steps,
+  stats,
+  student,
+}: {
+  step: { kind: 'pages'; pages: number[] };
+  flip: Flip | null;
+  steps: Step[];
+  stats: WrappedStats;
+  student: WrappedStudent;
+}) {
+  const fromStep = flip ? steps[flip.from] : null;
+  const fromPages = fromStep && fromStep.kind === 'pages' ? fromStep.pages : null;
+  const two = step.pages.length === 2;
+
+  // What lies flat under the turning leaf
+  let base = step.pages;
+  if (flip && fromPages && two) base = flip.dir === 1 ? [fromPages[0], step.pages[1]] : [step.pages[0], fromPages[1]];
+  if (flip && fromPages && !two && flip.dir === -1) base = fromPages;
+
+  let leaf: React.ReactNode = null;
+  if (flip && fromPages) {
+    const t = { duration: FLIP_MS / 1000, ease: flipEase };
+    if (two) {
+      const fwd = flip.dir === 1;
+      const front = fwd ? fromPages[1] : fromPages[0];
+      const back = fwd ? step.pages[0] : step.pages[1];
+      leaf = (
+        <motion.div
+          key={`leaf-${flip.from}-${flip.to}`}
+          className="absolute top-0 bottom-0 z-30 w-1/2"
+          style={{ left: fwd ? '50%' : 0, transformOrigin: fwd ? 'left center' : 'right center', transformStyle: 'preserve-3d' }}
+          initial={{ rotateY: 0 }}
+          animate={{ rotateY: fwd ? -180 : 180 }}
+          transition={t}
+        >
+          <div className="absolute inset-0" style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}>
+            <PageFace p={front} stats={stats} student={student} radius={fwd ? RIGHT_R : LEFT_R} />
+            <FlipShade from={fwd ? 'left' : 'right'} to={0.6} peak={0.35} />
+          </div>
+          <div
+            className="absolute inset-0"
+            style={{ transform: 'rotateY(180deg)', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}
+          >
+            <PageFace p={back} stats={stats} student={student} radius={fwd ? LEFT_R : RIGHT_R} />
+            <FlipShade from={fwd ? 'right' : 'left'} to={0} peak={0.3} />
+          </div>
+        </motion.div>
+      );
+    } else {
+      // Phone: the page lifts away on its left edge (or drops back in)
+      const fwd = flip.dir === 1;
+      const p = fwd ? fromPages[0] : step.pages[0];
+      leaf = (
+        <motion.div
+          key={`leaf-${flip.from}-${flip.to}`}
+          className="absolute inset-0 z-30"
+          style={{ transformOrigin: 'left center', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden', boxShadow: '18px 0 40px -10px rgba(0,0,0,0.45)' }}
+          initial={{ rotateY: fwd ? 0 : -115 }}
+          animate={{ rotateY: fwd ? -115 : 0 }}
+          transition={t}
+        >
+          <PageFace p={p} stats={stats} student={student} radius="1.2%" />
+          <FlipShade from="left" to={fwd ? 0.8 : 0} peak={0.4} />
+        </motion.div>
+      );
+    }
+  }
+
+  return (
+    <div className="relative" style={{ width: two ? SPREAD_W : SINGLE_W }}>
+      <Postcard label="ส่งงานจาก ม.2/3" />
+      {/* Page edges peeking out under the book block */}
+      <div aria-hidden="true" className={styles.pageEdges} />
+      <div
+        className="relative z-10 rounded-[1.4%] p-[0.9%] shadow-[0_40px_70px_-25px_rgba(0,25,0,0.65)]"
+        style={{ background: '#33449a', aspectRatio: String(PAGE_RATIO * step.pages.length) }}
+      >
+        <div className="relative flex h-full w-full" style={{ perspective: 2600, transformStyle: 'preserve-3d' }}>
+          {base.map((p, i) => (
+            <div key={`${i}-${p}`} className="relative h-full flex-1">
+              <PageFace p={p} stats={stats} student={student} radius={!two ? '1.2%' : i === 0 ? LEFT_R : RIGHT_R} />
+            </div>
+          ))}
+          {two && <div className={styles.fold} />}
+          {leaf}
+        </div>
+      </div>
+      {step.pages.includes(0) && !flip && (
+        <motion.div
+          className="pointer-events-none absolute inset-0 z-40"
+          style={{ containerType: 'inline-size' }}
+          initial={{ opacity: 0, scale: 1.3 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: 0.35, type: 'spring', stiffness: 260, damping: 16 }}
+        >
+          <NameSticker nickname={student.nickname} />
+        </motion.div>
+      )}
+    </div>
+  );
+}
+
 // ─────────────────────────────── Final share card ───────────────────────────────
 function ShareCard({
   stats,
+  nickname,
   onSave,
   onShare,
   busy,
 }: {
   stats: ReturnType<typeof computeWrappedStats>;
+  nickname: string;
   onSave: () => void;
   onShare: () => void;
   busy: 'save' | 'share' | null;
@@ -194,19 +406,53 @@ function ShareCard({
       </div>
 
       <div
-        className="my-[5cqw] flex flex-1 items-center justify-center rounded-[1cqw]"
+        className="relative my-[4cqw] flex flex-1 items-center justify-center rounded-[1cqw]"
         style={{
           backgroundImage: 'radial-gradient(rgba(35,31,26,0.35) 0.35cqw, transparent 0.4cqw)',
           backgroundSize: '3cqw 3cqw',
         }}
       >
-        <div className="flex flex-col items-center gap-[3cqw]">
+        <motion.div
+          className="flex flex-col items-center gap-[3cqw]"
+          initial={{ opacity: 0, scale: 0.85 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: 0.3, type: 'spring', stiffness: 180, damping: 18 }}
+        >
           <DotNumber value={stats.done} dot={stats.done >= 100 ? 3.2 : 4.2} color={INK} gap={0.28} />
           <p style={{ ...fontSerif, fontSize: '3.6cqw', fontWeight: 600 }}>
-            ปีนี้ทำเสร็จไป {stats.done} จาก {stats.total} งาน
+            {nickname} ทำเสร็จไป {stats.done} จาก {stats.total} งาน
           </p>
-        </div>
+        </motion.div>
+        {/* Persona stamp lands on the card */}
+        <motion.div
+          aria-hidden="true"
+          className={`${styles.stampInk} absolute -bottom-[3cqw] -right-[2cqw] z-10 flex aspect-square w-[31cqw] flex-col items-center justify-center rounded-full text-center`}
+          style={{ border: '0.8cqw solid ' + RED, outline: '0.3cqw solid ' + RED, outlineOffset: '-2.2cqw', color: RED }}
+          initial={{ opacity: 0, scale: 2.2, rotate: -30 }}
+          animate={{ opacity: 0.92, scale: 1, rotate: -12 }}
+          transition={{ delay: 0.75, duration: 0.35, ease: [0.5, 0, 0.75, 0] }}
+        >
+          <span style={{ ...fontMono, fontSize: '2cqw', fontWeight: 700 }}>M.2/3 · {stats.rate}%</span>
+          <span className="px-[3cqw] leading-[1.05]" style={{ ...fontKanit, fontSize: '3.7cqw', fontWeight: 900 }}>
+            {stats.persona.title}
+          </span>
+        </motion.div>
       </div>
+
+      <dl className="mb-[3cqw] grid grid-cols-3 text-center">
+        {[
+          { label: 'ทำเสร็จ', value: stats.done, color: BLUE },
+          { label: 'ยังไม่ทำ', value: stats.notDone, color: RED },
+          { label: 'อัตราส่ง', value: stats.rate, suffix: '%', color: INK },
+        ].map((s) => (
+          <div key={s.label}>
+            <dd className="leading-none" style={{ ...fontAnton, fontSize: '7.4cqw', color: s.color }}>
+              <CountUp value={s.value} suffix={s.suffix} delay={500} />
+            </dd>
+            <dt style={{ ...fontKanit, fontSize: '2.6cqw', opacity: 0.65 }}>{s.label}</dt>
+          </div>
+        ))}
+      </dl>
 
       <div className="border-t pt-[3cqw]" style={{ borderColor: 'rgba(35,31,26,0.2)' }}>
         <p style={{ ...fontKanit, fontSize: '2.8cqw', opacity: 0.65 }}>
@@ -310,13 +556,31 @@ export default function WrappedClient({
   // Phone layout has more steps than the spread layout: clamp when switching
   const index = Math.min(rawIndex, steps.length - 1);
 
+  const [flip, setFlip] = useState<Flip | null>(null);
+  const flipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const go = useCallback(
     (delta: number) => {
+      if (flipTimer.current) return; // let the current page finish turning
+      const next = Math.max(0, Math.min(steps.length - 1, index + delta));
+      if (next === index) return;
       setDir(delta);
-      setIndex((i) => Math.max(0, Math.min(steps.length - 1, Math.min(i, steps.length - 1) + delta)));
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!reduce && steps[index].kind === 'pages' && steps[next].kind === 'pages') {
+        setFlip({ from: index, to: next, dir: delta > 0 ? 1 : -1 });
+        flipTimer.current = setTimeout(() => {
+          flipTimer.current = null;
+          setFlip(null);
+        }, FLIP_MS + 40);
+      }
+      setIndex(next);
     },
-    [steps.length]
+    [index, steps]
   );
+
+  useEffect(() => () => {
+    if (flipTimer.current) clearTimeout(flipTimer.current);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -386,10 +650,27 @@ export default function WrappedClient({
     }
   };
 
-  const variants = {
-    enter: (d: number) => ({ opacity: 0, x: d * 70, rotateY: d * -10, scale: 0.98 }),
-    center: { opacity: 1, x: 0, rotateY: 0, scale: 1, transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] as const } },
-    exit: (d: number) => ({ opacity: 0, x: d * -50, rotateY: d * 8, scale: 0.98, transition: { duration: 0.25, ease: 'easeIn' as const } }),
+  const ease = [0.22, 1, 0.36, 1] as const;
+  const motionFor = (kind: Step['kind']) => {
+    if (kind === 'cover')
+      return {
+        initial: { opacity: 0, scale: 0.94, y: 20 },
+        animate: { opacity: 1, scale: 1, y: 0, rotateY: 0, transition: { duration: 0.6, ease } },
+        // The cover swings open on its spine
+        exit: { rotateY: -110, opacity: 0, x: '12%', transition: { duration: 0.55, ease: [0.55, 0, 0.75, 0.2] as const } },
+        style: { transformOrigin: 'left center' },
+      };
+    if (kind === 'final')
+      return {
+        initial: { opacity: 0, y: 40, rotate: 2 },
+        animate: { opacity: 1, y: 0, rotate: 0, transition: { duration: 0.55, ease } },
+        exit: { opacity: 0, y: 30, transition: { duration: 0.25 } },
+      };
+    return {
+      initial: { opacity: 0, scale: 0.92, rotateX: 8 },
+      animate: { opacity: 1, scale: 1, rotateX: 0, transition: { duration: 0.6, ease } },
+      exit: { opacity: 0, scale: 0.94, y: 20, transition: { duration: 0.25 } },
+    };
   };
 
   const stepLabel =
@@ -436,79 +717,77 @@ export default function WrappedClient({
       </div>
 
       {/* Stage */}
-      <div className="absolute inset-0 z-10 flex items-center justify-center pb-16 pt-14 md:pb-10" style={{ perspective: 1600 }}>
+      <div
+        className="absolute inset-0 z-10 flex items-center justify-center pb-16 pt-14 md:pb-10"
+        style={{ perspective: 2200 }}
+        onClick={(e) => {
+          // Phones: tap the left third to go back, the rest to go forward (like stories)
+          if (isWide || step.kind !== 'pages') return;
+          if (e.target instanceof HTMLElement && e.target.closest('button, a')) return;
+          const box = e.currentTarget.getBoundingClientRect();
+          go(e.clientX - box.left < box.width * 0.33 ? -1 : 1);
+        }}
+      >
         <p className="sr-only" aria-live="polite">
           {`หน้า ${index + 1} จาก ${steps.length}: ${stepLabel}`}
         </p>
         <AnimatePresence mode="wait" custom={dir} initial={false}>
           <motion.div
-            key={`${isWide ? 'w' : 'n'}-${index}`}
+            key={step.kind === 'pages' ? `${isWide ? 'w' : 'n'}-pages` : step.kind}
             custom={dir}
-            variants={variants}
-            initial="enter"
-            animate="center"
-            exit="exit"
+            {...motionFor(step.kind)}
             className="relative"
+            style={{ transformStyle: 'preserve-3d', ...motionFor(step.kind).style }}
           >
             {step.kind === 'cover' && (
               <div className="flex flex-col items-center gap-5">
-                <p className="text-center text-white drop-shadow" style={{ ...fontKanit, fontWeight: 800, fontSize: 'clamp(20px, 3.2vw, 32px)' }}>
+                <motion.p
+                  initial={{ opacity: 0, y: -12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.15, duration: 0.5 }}
+                  className="text-center text-white drop-shadow"
+                  style={{ ...fontKanit, fontWeight: 800, fontSize: 'clamp(20px, 3.2vw, 32px)' }}
+                >
                   Wrapped ปี {year} ของคุณพร้อมแล้ว
-                </p>
+                </motion.p>
                 <button
                   type="button"
                   onClick={() => go(1)}
                   aria-label="เปิดสมุดพาสปอร์ต"
-                  className="relative block cursor-pointer transition-transform duration-300 hover:-translate-y-1 hover:rotate-[-1deg]"
-                  style={{ width: isWide ? `calc(${SPREAD_W} / 2 * 0.86)` : `calc(${SINGLE_W} * 0.9)`, aspectRatio: String(PAGE_RATIO) }}
+                  className={`${styles.coverBtn} relative block cursor-pointer`}
+                  style={{ width: isWide ? `calc(${SPREAD_W} / 2 * 0.86)` : `calc(${SINGLE_W} * 0.92)`, aspectRatio: String(PAGE_RATIO) }}
                 >
                   <Postcard label="ส่งงานจาก ม.2/3" />
                   <div className={`${styles.pageBox} relative z-10 h-full w-full`}>
                     <FrontCover year={year} nickname={student.nickname} total={stats.total} />
                   </div>
                 </button>
-                <p className="text-white/85" style={{ ...fontKanit, fontSize: 15 }}>
+                <p className="flex items-center gap-2 text-white/90" style={{ ...fontKanit, fontSize: 15 }}>
+                  <span className={styles.pulseDot} aria-hidden="true" />
                   แตะสมุดเพื่อเปิด
                 </p>
               </div>
             )}
 
             {step.kind === 'pages' && (
-              <div className="relative" style={{ width: step.pages.length === 2 ? SPREAD_W : SINGLE_W }}>
-                <Postcard label="ส่งงานจาก ม.2/3" />
-                <div
-                  className="relative z-10 flex overflow-visible rounded-[1.4%] p-[0.9%] shadow-[0_40px_70px_-25px_rgba(0,25,0,0.65)]"
-                  style={{ background: '#33449a', aspectRatio: String(PAGE_RATIO * step.pages.length) }}
-                >
-                  {step.pages.map((p, i) => {
-                    const PageComp = PAGE_ORDER[p];
-                    const radius =
-                      step.pages.length === 1 ? '1.2%' : i === 0 ? '2% 0 0 2% / 1.4% 0 0 1.4%' : '0 2% 2% 0 / 0 1.4% 1.4% 0';
-                    return (
-                      <div key={p} className={`${styles.pageBox} relative h-full flex-1 overflow-hidden`} style={{ borderRadius: radius }}>
-                        <PageComp stats={stats} student={student} />
-                      </div>
-                    );
-                  })}
-                  {step.pages.length === 2 && <div className={styles.fold} />}
-                </div>
-                {step.pages.includes(0) && (
-                  <div className="absolute inset-0 z-20 pointer-events-none" style={{ containerType: 'inline-size' }}>
-                    <NameSticker nickname={student.nickname} />
-                  </div>
-                )}
-              </div>
+              <Book
+                step={step}
+                flip={flip}
+                steps={steps}
+                stats={stats}
+                student={student}
+              />
             )}
 
             {step.kind === 'final' && (
               <div className="flex items-center justify-center gap-[3vw]">
                 {isWide && (
-                  <div className={`${styles.pageBox} relative`} style={{ width: `calc(${SPREAD_W} / 2 * 0.8)`, aspectRatio: String(PAGE_RATIO) }}>
+                  <div className={`${styles.pageBox} relative`} style={{ width: `calc(${SPREAD_W} / 2 * 0.8)`, aspectRatio: String(PAGE_RATIO), transform: 'rotate(-3deg)' }}>
                     <BackCover />
                   </div>
                 )}
                 <div className={`${styles.pageBox} relative`} style={{ width: isWide ? `calc(${SPREAD_W} / 2 * 0.86)` : SINGLE_W, aspectRatio: String(PAGE_RATIO) }}>
-                  <ShareCard stats={stats} onSave={handleSave} onShare={handleShare} busy={busy} />
+                  <ShareCard stats={stats} nickname={student.nickname} onSave={handleSave} onShare={handleShare} busy={busy} />
                 </div>
               </div>
             )}

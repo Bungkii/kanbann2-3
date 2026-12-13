@@ -1,6 +1,6 @@
 'use client';
 
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import styles from './wrapped.module.css';
 import {
   numberToDotGrid,
@@ -61,6 +61,33 @@ function EdgeMark({ text, color = 'rgba(35,31,26,0.35)' }: { text: string; color
     >
       {text}
     </div>
+  );
+}
+
+/** Counts up from 0 when the page appears (instant with reduced motion). */
+export function CountUp({ value, suffix = '', duration = 1100, delay = 250 }: { value: number; suffix?: string; duration?: number; delay?: number }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || value === 0) {
+      const t = setTimeout(() => setN(value), 0);
+      return () => clearTimeout(t);
+    }
+    let raf = 0;
+    let start = 0;
+    const tick = (t: number) => {
+      if (!start) start = t;
+      const k = Math.min(1, Math.max(0, (t - start - delay) / duration));
+      setN(Math.round(value * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value, duration, delay]);
+  return (
+    <>
+      <span aria-hidden="true">{n}{suffix}</span>
+      <span className="sr-only">{value}{suffix}</span>
+    </>
   );
 }
 
@@ -144,9 +171,9 @@ export function IdPage({ stats, student }: PageProps) {
         {/* Stats */}
         <dl className="flex-1 min-w-0 flex flex-col gap-[3cqw] pt-[1cqw]">
           {[
-            { label: 'งานทั้งหมด', value: stats.total, color: INK },
-            { label: 'ทำเสร็จ', value: stats.done, color: BLUE },
-            { label: 'อัตราส่งงาน', value: `${stats.rate}%`, color: INK },
+            { label: 'งานทั้งหมด', value: <CountUp value={stats.total} />, color: INK },
+            { label: 'ทำเสร็จ', value: <CountUp value={stats.done} delay={400} />, color: BLUE },
+            { label: 'อัตราส่งงาน', value: <CountUp value={stats.rate} suffix="%" delay={550} />, color: INK },
           ].map((s) => (
             <div key={s.label} className="border-b pb-[2cqw]" style={{ borderColor: 'rgba(35,31,26,0.12)' }}>
               <dt style={{ ...fontKanit, ...cq(3), opacity: 0.65 }}>
@@ -250,7 +277,7 @@ export function DonePage({ stats }: PageProps) {
       <Tag no="02">ที่ทำเสร็จ</Tag>
       <div className="flex-1 flex items-center">
         <p className="leading-[0.82]" style={{ ...fontAnton, ...cq(stats.done >= 100 ? 46 : 62) }}>
-          {stats.done}
+          <CountUp value={stats.done} duration={1400} />
         </p>
       </div>
       <p className="leading-tight" style={{ ...fontSerif, ...cq(7.4), fontWeight: 600 }}>
@@ -349,7 +376,7 @@ export function NotDonePage({ stats }: PageProps) {
         ยังไม่ได้ทำ
       </Tag>
       <p className="mt-[6cqw] leading-[0.82]" style={{ ...fontAnton, ...cq(stats.notDone >= 100 ? 40 : 52), color: RED }}>
-        {stats.notDone}
+        <CountUp value={stats.notDone} duration={1300} />
       </p>
       <p className="mt-[3cqw] leading-tight" style={{ ...fontSerif, ...cq(6.4), fontWeight: 600 }}>
         {clean ? 'ไม่มีงานค้างเลย.' : 'งานที่ยังไม่ได้ทำ.'}
@@ -358,11 +385,11 @@ export function NotDonePage({ stats }: PageProps) {
       <dl className="mt-[5cqw] grid grid-cols-2 gap-[3cqw]">
         <div className="rounded-[2cqw] p-[3cqw]" style={{ background: 'rgba(243,239,228,0.08)' }}>
           <dt style={{ ...fontKanit, ...cq(2.9), opacity: 0.7 }}>เลยกำหนดแล้ว</dt>
-          <dd style={{ ...fontAnton, ...cq(9), color: RED }}>{stats.overdue}</dd>
+          <dd style={{ ...fontAnton, ...cq(9), color: RED }}><CountUp value={stats.overdue} delay={700} /></dd>
         </div>
         <div className="rounded-[2cqw] p-[3cqw]" style={{ background: 'rgba(243,239,228,0.08)' }}>
           <dt style={{ ...fontKanit, ...cq(2.9), opacity: 0.7 }}>กำลังทำอยู่</dt>
-          <dd style={{ ...fontAnton, ...cq(9) }}>{stats.inProgress}</dd>
+          <dd style={{ ...fontAnton, ...cq(9) }}><CountUp value={stats.inProgress} delay={800} /></dd>
         </div>
       </dl>
 
