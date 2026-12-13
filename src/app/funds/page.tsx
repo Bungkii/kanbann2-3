@@ -2,6 +2,7 @@ import FundsClient from './FundsClient'
 import { getFundsForWeek, getFundsData, getExpenses, getFundsSettings } from './actions'
 import { createClient } from '@/utils/supabase/server'
 import { getCurrentStudentSession } from '@/utils/studentAuth'
+import { isRankedRole } from '@/utils/authz'
 import Link from 'next/link'
 import { ChevronLeft } from 'lucide-react'
 
@@ -25,7 +26,9 @@ export default async function FundsPage(props: { searchParams: Promise<{ week?: 
   const studentSession = await getCurrentStudentSession()
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  const isLoggedIn = Boolean(user || studentSession)
+  // Only ranked members can manage funds (enforced again in ./actions)
+  const role = studentSession?.role || (user?.user_metadata?.role as string | undefined)
+  const isLoggedIn = Boolean((user || studentSession) && isRankedRole(role))
 
   const currentWeekStart = getMonday(new Date())
   const weekStart = searchParams.week || currentWeekStart

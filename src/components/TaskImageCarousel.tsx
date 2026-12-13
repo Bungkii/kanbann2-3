@@ -180,7 +180,7 @@ export default function TaskImageCarousel({
             />
 
             {/* Prev / Next in Lightbox */}
-            <button
+            <button aria-label="รูปก่อนหน้า"
               type="button"
               onClick={handlePrev}
               className="absolute left-2 top-1/2 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/25 text-white backdrop-blur-md transition-all cursor-pointer"
@@ -188,7 +188,7 @@ export default function TaskImageCarousel({
               <ChevronLeft size={28} />
             </button>
 
-            <button
+            <button aria-label="รูปถัดไป"
               type="button"
               onClick={handleNext}
               className="absolute right-2 top-1/2 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/25 text-white backdrop-blur-md transition-all cursor-pointer"

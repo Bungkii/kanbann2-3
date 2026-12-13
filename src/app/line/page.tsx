@@ -24,6 +24,15 @@ export default function LinePage() {
   const [isSavingStatus, setIsSavingStatus] = useState(false);
   const [offlineUntilInput, setOfflineUntilInput] = useState('');
 
+  // null = checking, false = signed-in student without a rank
+  const [canManage, setCanManage] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    import('./actions').then(({ getLineAccess }) =>
+      getLineAccess().then((r) => setCanManage(r.canManage)).catch(() => setCanManage(false))
+    );
+  }, []);
+
   useEffect(() => {
     import('./actions').then(({ getPrimjaStatus }) => {
       getPrimjaStatus().then(data => {
@@ -176,6 +185,28 @@ export default function LinePage() {
     }
   };
 
+  if (canManage === false) {
+    return (
+      <PageTransition className="min-h-screen bg-slate-50 p-4 md:p-8 flex items-center justify-center">
+        <div className="max-w-md w-full bg-white rounded-3xl p-8 shadow-sm border border-slate-100 text-center" role="alert">
+          <div className="mx-auto mb-4 w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <h1 className="text-xl font-bold text-slate-800">หน้านี้สำหรับผู้มียศเท่านั้น</h1>
+          <p className="text-slate-600 mt-2 leading-relaxed">
+            การส่งข้อความเข้ากลุ่ม LINE สร้างโพล และเปิด/ปิดบอท ทำได้เฉพาะ Leader, Finance, Admin และ SuperAdmin
+          </p>
+          <Link
+            href="/"
+            className="mt-6 inline-flex items-center justify-center min-h-11 px-6 rounded-full bg-indigo-600 text-white font-medium hover:bg-indigo-700 transition-colors"
+          >
+            กลับหน้าหลัก
+          </Link>
+        </div>
+      </PageTransition>
+    );
+  }
+
   return (
     <PageTransition className="min-h-screen bg-slate-50 p-4 md:p-8">
       <div className="max-w-3xl mx-auto space-y-6">
@@ -215,7 +246,7 @@ export default function LinePage() {
             
             <div className="flex flex-col gap-2 w-full md:w-auto">
               <div className="flex items-center justify-end gap-3 w-full">
-                <button
+                <button role="switch" aria-checked={primjaStatus === 'active'} aria-label="เปิด/ปิดบอทพริมจ๋า"
                   onClick={handleToggleStatus}
                   disabled={isLoadingStatus}
                   className={`relative inline-flex h-8 w-14 items-center rounded-full transition-colors focus:outline-none disabled:opacity-50 ${primjaStatus === 'active' ? 'bg-emerald-500' : 'bg-slate-300'}`}

@@ -209,18 +209,25 @@ export default function KanbanBoard({
     });
 
     // Sync to server / database for the student so parent sees it in real-time!
-    const effectiveStudentId = currentStudent?.student_id || (typeof window !== 'undefined' ? localStorage.getItem('last_student_id') : null);
-    if (effectiveStudentId) {
-      updateStudentTaskStatusAction(taskId, newStatus as any, effectiveStudentId).catch((err) => {
-        console.warn('Sync to parent portal failed:', err);
-      });
+    // Only a signed-in student can sync (the server checks the session cookie).
+    if (currentStudent?.student_id) {
+      updateStudentTaskStatusAction(taskId, newStatus as any, currentStudent.student_id)
+        .then((res) => {
+          if (res && res.success === false) {
+            toast.error('บันทึกในเครื่องแล้ว แต่ส่งไปฝั่งผู้ปกครองไม่สำเร็จ ลองล็อกอินใหม่อีกครั้งนะ');
+          }
+        })
+        .catch((err) => {
+          console.warn('Sync to parent portal failed:', err);
+          toast.error('บันทึกในเครื่องแล้ว แต่ส่งไปฝั่งผู้ปกครองไม่สำเร็จ (เช็คอินเทอร์เน็ต)');
+        });
     }
 
     if (newStatus === 'done') {
       toast.success(
         currentStudent
           ? `🎉 ทำงานเสร็จแล้ว! สถานะอัปเดตไปขึ้นที่ฝั่งผู้ปกครองแล้วนะ`
-          : 'งานเสร็จแล้วจ้า! (ข้อมูลบันทึกแล้ว)',
+          : 'งานเสร็จแล้วจ้า! (บันทึกในเครื่องนี้ ล็อกอินเพื่อให้ผู้ปกครองเห็นด้วย)',
         { duration: 4000 }
       );
     } else {
@@ -822,7 +829,8 @@ export default function KanbanBoard({
             
             {!isEditing && (
               <div className="border-t border-slate-100 p-4 bg-slate-50 flex justify-between gap-3 shrink-0">
-                {(Boolean(currentStudent && ['Leader', 'Finance', 'Admin', 'SuperAdmin'].includes(currentStudent.role)) || canAddTask || isAuthenticated) ? (
+                {/* Only ranked members can edit: the server rejects everyone else */}
+                {(Boolean(currentStudent && ['Leader', 'Finance', 'Admin', 'SuperAdmin'].includes(currentStudent.role)) || canAddTask) ? (
                   <button onClick={() => {
                     setIsEditing(true);
                     setImagePreview(null);
@@ -834,8 +842,10 @@ export default function KanbanBoard({
                 
                 <div className="flex gap-3">
                   <button onClick={() => {
-                    navigator.clipboard.writeText(`วิชา: ${selectedTask.subject}\nรายละเอียด: ${selectedTask.details}`);
-                    toast.success('คัดลอกรายละเอียดแล้ว');
+                    navigator.clipboard
+                      .writeText(`วิชา: ${selectedTask.subject}\nรายละเอียด: ${selectedTask.details}`)
+                      .then(() => toast.success('คัดลอกรายละเอียดแล้ว'))
+                      .catch(() => toast.error('คัดลอกไม่สำเร็จ ลองกดค้างที่ข้อความเพื่อคัดลอกเองนะ'));
                   }} className="px-5 py-2.5 bg-white border border-slate-300 text-slate-700 font-medium rounded-xl hover:bg-slate-50 transition-colors shadow-sm flex items-center gap-2">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg>
                     คัดลอกงาน

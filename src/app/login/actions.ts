@@ -11,6 +11,7 @@ import {
   skipStudentFirstLogin,
   getStudentAccountById,
 } from '@/utils/studentAuth'
+import { isRateLimited, recordFailure, clearFailures } from '@/utils/authz'
 
 export async function login(formData: FormData) {
   const username = ((formData.get('username') || formData.get('email') || '') as string).trim()
@@ -23,8 +24,20 @@ export async function login(formData: FormData) {
     redirect(`/login?message=${encodeURIComponent('กรุณากรอกเลขประจำตัวและรหัสผ่าน')}${redirectErrorSuffix}`)
   }
 
+  // Brute-force protection: max 10 wrong passwords per student ID per 15 minutes
+  const limitKey = `login:${username}`
+  if (isRateLimited(limitKey, 10)) {
+    redirect(
+      `/login?message=${encodeURIComponent('ใส่รหัสผ่านผิดหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่')}${redirectErrorSuffix}`
+    )
+  }
+
   const studentAccount = await verifyStudentCredentials(username, password)
+  if (!studentAccount) {
+    recordFailure(limitKey, 15 * 60 * 1000)
+  }
   if (studentAccount) {
+    clearFailures(limitKey)
     await setStudentSessionCookies(studentAccount)
     revalidatePath('/', 'layout')
 
@@ -34,7 +47,13 @@ export async function login(formData: FormData) {
     if (!hasCompletedSetup) {
       redirect('/login/first-time')
     } else {
-      const isValidRedirect = redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//');
+      // Only same-site paths. Browsers treat "/\evil.com" like "//evil.com", so block backslashes too.
+      const isValidRedirect =
+        redirectParam &&
+        redirectParam.startsWith('/') &&
+        !redirectParam.startsWith('//') &&
+        !redirectParam.includes('\\') &&
+        !/[\u0000-\u001f]/.test(redirectParam);
       redirect(isValidRedirect ? redirectParam : '/kanban')
     }
   }
@@ -169,8 +188,18 @@ export async function verifyAndResetWithSecurityAnswerAction(
   answer: string,
   newPassword?: string
 ) {
+  // Security answers (e.g. a favourite colour) are easy to guess: allow only 5 tries per hour
+  const limitKey = `security-answer:${(studentId || '').trim()}`
+  if (isRateLimited(limitKey, 5)) {
+    return { success: false, error: 'ตอบผิดหลายครั้งเกินไป กรุณารอ 1 ชั่วโมง หรือติดต่อ Admin เพื่อรีเซ็ตรหัสผ่าน' }
+  }
   const { verifyAndResetWithSecurityAnswer } = await import('@/utils/studentAuth')
   const res = await verifyAndResetWithSecurityAnswer(studentId, answer, newPassword)
+  if (res.success) {
+    clearFailures(limitKey)
+  } else {
+    recordFailure(limitKey, 60 * 60 * 1000)
+  }
   revalidatePath('/login')
   return res
 }

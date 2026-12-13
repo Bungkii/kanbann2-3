@@ -3,6 +3,7 @@
 import { createClient } from '@/utils/supabase/server'
 import { getCurrentStudentSession } from '@/utils/studentAuth'
 import { revalidatePath } from 'next/cache'
+import { isRankedRole } from '@/utils/authz'
 
 /**
  * Checks if the current request is from an authenticated user (Supabase Auth OR Student Session).
@@ -13,6 +14,12 @@ async function getAuthenticatedOperator() {
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user && !studentSession) {
+    return null
+  }
+
+  // Money records may only be changed by ranked members (Leader, Finance, Admin, SuperAdmin).
+  const role = studentSession?.role || (user?.user_metadata?.role as string) || 'Student'
+  if (!isRankedRole(role)) {
     return null
   }
 

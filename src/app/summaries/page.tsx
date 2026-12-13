@@ -533,7 +533,7 @@ export default function SummariesPage() {
           onClick={closeLightbox}
         >
           {/* Close button */}
-          <button
+          <button aria-label="ปิดรูปภาพ"
             className="absolute top-6 right-6 text-white/80 hover:text-white bg-white/10 hover:bg-white/20 p-3 rounded-full backdrop-blur-sm transition-all z-20 cursor-pointer"
             onClick={closeLightbox}
           >

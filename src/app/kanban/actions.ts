@@ -2,6 +2,9 @@
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { revalidatePath } from 'next/cache'
+import { getSessionWithRole, isRankedRole, FORBIDDEN_MESSAGE, UNAUTHORIZED_MESSAGE } from '@/utils/authz'
+
+const TASK_STATUSES = ['todo', 'in_progress', 'done'] as const
 
 // Use service role key to bypass RLS — student auth uses custom JWT, not Supabase auth
 function getAdminClient() {
@@ -11,6 +14,8 @@ function getAdminClient() {
 }
 
 export async function updateTaskStatus(taskId: string, newStatus: string) {
+  if (!(await getSessionWithRole())) return { error: FORBIDDEN_MESSAGE }
+  if (!(TASK_STATUSES as readonly string[]).includes(newStatus)) return { error: 'Invalid status' }
   const supabase = getAdminClient()
 
   const { error } = await supabase
@@ -28,6 +33,7 @@ export async function updateTaskStatus(taskId: string, newStatus: string) {
 }
 
 export async function deleteTask(taskId: string) {
+  if (!(await getSessionWithRole())) return { error: FORBIDDEN_MESSAGE }
   const supabase = getAdminClient()
 
   const { error } = await supabase
@@ -56,9 +62,19 @@ export async function updateTaskDetails(
     image_urls?: string[] | null;
   }
 ) {
+  if (!(await getSessionWithRole())) return { error: FORBIDDEN_MESSAGE }
   const supabase = getAdminClient()
 
-  let updateData: Record<string, any> = { ...data }
+  // Whitelist columns so callers cannot overwrite arbitrary fields (e.g. created_by)
+  const updateData: Record<string, any> = {
+    subject: data.subject,
+    due_date: data.due_date,
+    details: data.details,
+    teacher_name: data.teacher_name,
+    submission_method: data.submission_method,
+  }
+  if (data.image_url !== undefined) updateData.image_url = data.image_url
+  if (data.image_urls !== undefined) updateData.image_urls = data.image_urls
   let { error } = await supabase
     .from('homework_tasks')
     .update(updateData)
@@ -92,16 +108,21 @@ export async function updateStudentTaskStatusAction(
   const { getCurrentStudentSession } = await import('@/utils/studentAuth');
   const { setStudentTaskCompletion } = await import('@/utils/studentTaskCompletions');
 
-  let studentId = studentIdOverride;
-  if (!studentId) {
-    const session = await getCurrentStudentSession();
-    if (session) {
-      studentId = session.student_id;
-    }
+  const session = await getCurrentStudentSession();
+  if (!session) {
+    return { success: false, error: UNAUTHORIZED_MESSAGE };
+  }
+  if (!(TASK_STATUSES as readonly string[]).includes(newStatus)) {
+    return { success: false, error: 'Invalid status' };
   }
 
-  if (!studentId) {
-    return { success: false, error: 'No student identified' };
+  // Students may only change their own status; ranked users may act for others.
+  let studentId = session.student_id;
+  if (studentIdOverride && studentIdOverride !== session.student_id) {
+    if (!isRankedRole(session.role)) {
+      return { success: false, error: FORBIDDEN_MESSAGE };
+    }
+    studentId = studentIdOverride;
   }
 
   const result = await setStudentTaskCompletion(studentId, taskId, newStatus);

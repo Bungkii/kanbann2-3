@@ -322,7 +322,7 @@ export default function ExamTopicsClient({ topics: initialTopics, isLoggedIn, fi
               </span>
               {editingId === 'new' ? 'เพิ่มวิชาสอบใหม่' : 'แก้ไขวิชาสอบ'}
             </h2>
-            <button onClick={closeDrawer} className="p-2.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors cursor-pointer">
+            <button aria-label="ปิด" onClick={closeDrawer} className="p-2.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors cursor-pointer">
               <X size={22} />
             </button>
           </div>

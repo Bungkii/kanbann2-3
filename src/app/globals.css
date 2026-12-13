@@ -53,11 +53,34 @@ input, button, select, textarea {
   touch-action: manipulation; /* Prevent 300ms tap delay */
 }
 
+/* iOS Safari zooms the page when a form field under 16px gets focus.
+   Pinch-zoom is allowed again (see layout viewport), so keep fields at 16px on phones. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
+
 /* ─── Focus Visible (keyboard nav) ───────────────────────────── */
+/* No border-radius here: forcing 4px squared off round buttons/pills when focused.
+   Modern browsers draw the outline along the element's own radius. */
 *:focus-visible {
   outline: 2px solid #7C3AED;
   outline-offset: 2px;
-  border-radius: 4px;
+}
+
+/* ─── Reduced motion (OS accessibility setting) ──────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* ─── Text Selection ──────────────────────────────────────────── */

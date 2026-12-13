@@ -504,7 +504,7 @@ export default function FundsClient({
 
   const handleToggle = async (studentNo: number, currentlyPaid: boolean) => {
     if (!isLoggedIn) {
-      toast.error('กรุณาล็อกอินก่อนถึงจะกดติ๊กจ่ายเงินได้')
+      toast.error('เฉพาะผู้มียศ (Leader, Finance, Admin, SuperAdmin) ที่ล็อกอินแล้วเท่านั้นที่กดติ๊กจ่ายเงินได้')
       return
     }
 
@@ -881,8 +881,8 @@ export default function FundsClient({
         ) : !isLoggedIn && (
           <div className="mb-6 p-4 bg-blue-50 text-blue-700 rounded-xl flex items-start gap-3 border border-blue-100">
             <div>
-              <p className="font-semibold">กรุณาล็อกอินเพื่อจัดการเงินห้อง</p>
-              <p className="text-sm opacity-90">ล็อกอินแล้วจะสามารถกดติ๊กจ่ายเงินให้เพื่อนได้ทันทีเลยครับ</p>
+              <p className="font-semibold">เฉพาะผู้มียศที่ล็อกอินแล้วจัดการเงินห้องได้</p>
+              <p className="text-sm opacity-90">Leader, Finance, Admin หรือ SuperAdmin ล็อกอินแล้วกดติ๊กจ่ายเงินให้เพื่อนได้ทันทีเลยครับ</p>
             </div>
           </div>
         )}

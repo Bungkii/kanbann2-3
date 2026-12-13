@@ -1,3 +1,4 @@
+import { isCronAuthorized } from '@/utils/authz';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
@@ -5,6 +6,9 @@ export const dynamic = 'force-dynamic';
 import { createMorningFlexMessage, Task } from '@/utils/line/flex';
 
 export async function GET(request: Request) {
+  if (!isCronAuthorized(request)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   // Optional: Add basic security header check (like a cron secret)
   // const authHeader = request.headers.get('authorization');
   // if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {

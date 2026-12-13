@@ -1,6 +1,7 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import PDFDocument from 'pdfkit-table';
+import { getSessionWithRole } from '@/utils/authz';
 
 function getAdminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -10,6 +11,9 @@ function getAdminClient() {
 
 export async function GET(req: NextRequest) {
   try {
+    if (!(await getSessionWithRole())) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const { searchParams } = new URL(req.url);
     const formId = searchParams.get('id');
 

@@ -26,11 +26,13 @@ async function getFs() {
 }
 
 /**
- * Direct Supabase client for student authentication operations (hybrid storage)
+ * Direct Supabase client for student authentication operations (hybrid storage).
+ * Prefers the server-only service role key so the student_accounts table can be
+ * closed to the public anon key (see supabase/migration_security_hardening.sql).
  */
 function getDirectSupabaseClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key || url.includes('placeholder')) return null;
   try {
     return createSupabaseClient(url, key, {

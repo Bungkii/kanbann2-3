@@ -482,10 +482,10 @@ export function SolutionCard({ solution, deviceId, onUpdate }: { solution: any, 
           {commentImagePreview && (
             <div className="relative inline-block mt-4 mb-2">
               <img src={commentImagePreview} alt="preview" className="h-20 w-auto rounded-xl object-cover border-2 border-indigo-100 shadow-sm" />
-              <button 
+              <button aria-label="ลบรูปที่แนบ" 
                 type="button" 
                 onClick={handleRemoveCommentImage}
-                className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 shadow-sm hover:bg-red-600 transition-colors"
+                className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1.5 shadow-sm hover:bg-red-600 transition-colors"
               >
                 <X size={12} />
               </button>
@@ -526,7 +526,7 @@ export function SolutionCard({ solution, deviceId, onUpdate }: { solution: any, 
               placeholder="พิมพ์ข้อความแชท..."
               className="flex-1 text-sm border-0 bg-white rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500 outline-none shadow-sm h-10"
             />
-            <button
+            <button aria-label="ส่งความคิดเห็น"
               type="submit"
               disabled={isCommenting || (!commentText.trim() && !commentImageFile)}
               className="w-10 h-10 flex items-center justify-center bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors disabled:opacity-50 shadow-sm shrink-0"

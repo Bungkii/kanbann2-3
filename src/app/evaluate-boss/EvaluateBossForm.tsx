@@ -342,7 +342,7 @@ export default function EvaluateBossForm() {
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
               className="bg-white rounded-3xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative border-4 border-pink-100 my-auto"
             >
-              <button 
+              <button aria-label="ปิดหน้าต่าง" 
                 onClick={handleCloseModal}
                 className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors"
               >

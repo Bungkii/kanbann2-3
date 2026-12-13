@@ -1,5 +1,6 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
+import { isRankedRole } from '@/utils/authz';
 import PDFDocument from 'pdfkit-table';
 import path from 'path';
 import fs from 'fs';
@@ -11,6 +12,9 @@ export async function GET(req: NextRequest) {
 
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (!isRankedRole(user.user_metadata?.role)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     const { data: evaluations, error } = await supabase

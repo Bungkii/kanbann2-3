@@ -148,7 +148,7 @@ export default function AiHomeworkImportModal({ isOpen, onClose, draftId }: Prop
               </p>
             </div>
           </div>
-          <button
+          <button aria-label="ปิด"
             onClick={onClose}
             className="text-white/70 hover:text-white p-2 rounded-full hover:bg-white/10 transition-colors"
           >

@@ -27,14 +27,21 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    let { studentId, taskId, status } = body;
+    const { taskId, status } = body;
 
-    // If studentId not explicitly provided, try getting from current student session
-    if (!studentId) {
-      const session = await getCurrentStudentSession();
-      if (session) {
-        studentId = session.student_id;
-      }
+    // Only the signed-in student may change their own completion status.
+    // (Previously any visitor could pass any studentId and rewrite other students' progress.)
+    const session = await getCurrentStudentSession();
+    if (!session) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (body.studentId && body.studentId !== session.student_id) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    const studentId = session.student_id;
+
+    if (!['todo', 'in_progress', 'done'].includes(status)) {
+      return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
     }
 
     if (!studentId || !taskId || !status) {

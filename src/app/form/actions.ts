@@ -91,6 +91,9 @@ export async function getFormById(formId: string) {
 // Get responses for a form (admin/owner)
 export async function getFormResponses(formId: string) {
   if (!formId) return [];
+  // Responses (including who answered "anonymous" forms) are for ranked members only
+  const user = await getCurrentUserRank();
+  if (!user.isRanked) return [];
   const admin = getAdminClient();
   const { data, error } = await admin
     .from('form_responses')

@@ -167,8 +167,8 @@ export default function AnnouncementPopup() {
               )}
 
               {/* Close button (top-right) */}
-              <button onClick={handleClose}
-                className="absolute top-2 right-2 bg-black/50 hover:bg-black/70 text-white p-1.5 rounded-full transition-colors backdrop-blur-sm">
+              <button aria-label="ปิดประกาศ" onClick={handleClose}
+                className="absolute top-2 right-2 bg-black/50 hover:bg-black/70 text-white p-2.5 rounded-full transition-colors backdrop-blur-sm">
                 <X size={16} />
               </button>
 

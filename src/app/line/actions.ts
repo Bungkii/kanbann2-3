@@ -1,6 +1,15 @@
 'use server';
 
+import { getSessionWithRole, FORBIDDEN_MESSAGE } from '@/utils/authz';
+
+/** Lets the page show a clear "no permission" screen instead of failing on submit. */
+export async function getLineAccess() {
+  return { canManage: Boolean(await getSessionWithRole()) };
+}
+
 export async function sendCustomLineMessage(text: string) {
+  // Without this, anyone on the internet could broadcast to the class LINE group.
+  if (!(await getSessionWithRole())) return { error: FORBIDDEN_MESSAGE };
   if (!text || text.trim() === '') {
     return { error: 'กรุณาพิมพ์ข้อความที่ต้องการส่ง' };
   }
@@ -52,6 +61,10 @@ function getLineSupabaseClient() {
 }
 
 export async function createCustomPoll(question: string, options: string[], endTimeStr: string) {
+  if (!(await getSessionWithRole())) return { error: FORBIDDEN_MESSAGE };
+  if (!Array.isArray(options) || options.length > 20) {
+    return { error: 'ตัวเลือกไม่ถูกต้อง' };
+  }
   if (!question || options.length < 2 || !endTimeStr) {
     return { error: 'กรุณากรอกข้อมูลโพลให้ครบถ้วน (คำถาม, ตัวเลือกอย่างน้อย 2 ข้อ, เวลาปิดโหวต)' };
   }
@@ -96,6 +109,8 @@ export async function getPrimjaStatus() {
 }
 
 export async function setPrimjaStatus(status: 'active' | 'offline', offlineUntil?: string) {
+  if (!(await getSessionWithRole())) return { error: FORBIDDEN_MESSAGE };
+  if (status !== 'active' && status !== 'offline') return { error: 'Invalid status' };
   const supabase = getLineSupabaseClient();
 
   const updates: { key: string, value: string, updated_at: string }[] = [

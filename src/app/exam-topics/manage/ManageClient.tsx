@@ -118,7 +118,7 @@ export default function ManageClient({ initialTopics }: { initialTopics: ExamTop
               </span>
               {isEditing === 'new' ? 'เพิ่มวิชาสอบใหม่' : 'แก้ไขวิชาสอบ'}
             </h2>
-            <button onClick={handleCancel} className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors">
+            <button aria-label="ยกเลิกและปิด" onClick={handleCancel} className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors">
               <X size={24} />
             </button>
           </div>

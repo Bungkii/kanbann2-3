@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import studentsData from '@/data/students.json';
+import { getCurrentStudentSession } from '@/utils/studentAuth';
+import { isRankedRole } from '@/utils/authz';
 
 export const revalidate = 0;
 
@@ -89,11 +91,35 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { action, student_id, student_no, student_name, choice, status, new_state } = body;
+    const { action, choice, status, new_state } = body;
+    let { student_id, student_no, student_name } = body;
     const supabase = getSupabase();
+    const session = await getCurrentStudentSession();
 
-    // 1. Admin/Sync state update
+    // Signed-in students always act as themselves (cannot vote on behalf of others)
+    if (session) {
+      student_id = session.student_id;
+      student_no = session.student_no;
+      student_name = session.full_name;
+    } else if (student_id || student_no) {
+      // Guests (class display / picker mode) must at least name a real student of the class
+      const known = (studentsData as any[]).some(
+        (s) => String(s.student_id) === String(student_id) || String(s.student_no) === String(student_no)
+      );
+      if (!known) {
+        return NextResponse.json({ error: 'Unknown student' }, { status: 400 });
+      }
+    }
+    if (typeof choice === 'string' && choice.length > 50) {
+      return NextResponse.json({ error: 'Invalid choice' }, { status: 400 });
+    }
+    if (typeof student_name === 'string') student_name = student_name.slice(0, 200);
+
+    // 1. Admin/Sync state update (ranked members only)
     if (action === 'sync_state' && new_state) {
+      if (!session || !isRankedRole(session.role)) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
       memoryState = { ...memoryState, ...new_state };
       if (supabase) {
         await supabase
@@ -151,6 +177,9 @@ export async function POST(request: Request) {
 
     // 4. Student Speaker Queue
     if (action === 'speaker_queue') {
+      if (!student_id) {
+        return NextResponse.json({ error: 'Missing student_id' }, { status: 400 });
+      }
       const sid = String(student_id);
       let isQueued = false;
       if (memoryState.speaker_queue.includes(sid)) {

@@ -1,4 +1,11 @@
-const API_KEY = 'i5PLtk/M+3/JjBxu2dgVpf+pmcJ7GbBxCvg53qPfb08=';
+// Usage: CRONJOB_API_KEY=... CRON_SECRET=... node setup-cron.js https://primjaa.bungkii.app
+// Never hard-code the API key here: this file is committed to git.
+const API_KEY = process.env.CRONJOB_API_KEY;
+const CRON_SECRET = process.env.CRON_SECRET || '';
+if (!API_KEY) {
+  console.error('Missing CRONJOB_API_KEY environment variable (cron-job.org API key).');
+  process.exit(1);
+}
 
 async function setupCrons(baseUrl) {
   // First get all jobs
@@ -29,7 +36,7 @@ async function setupCrons(baseUrl) {
 
     const payload = {
       job: {
-        url: `${baseUrl}${job.path}`,
+        url: `${baseUrl}${job.path}${CRON_SECRET ? `?key=${encodeURIComponent(CRON_SECRET)}` : ''}`,
         enabled: true,
         saveResponses: true,
         title: job.title,
@@ -67,5 +74,9 @@ async function setupCrons(baseUrl) {
 }
 
 let url = process.argv[2];
+if (!url) {
+  console.error('Usage: node setup-cron.js <base-url>');
+  process.exit(1);
+}
 if (url.endsWith('/')) url = url.slice(0, -1);
 setupCrons(url);

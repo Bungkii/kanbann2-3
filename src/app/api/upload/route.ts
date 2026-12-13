@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { uploadImageToImgBB, uploadFileToR2 } from '@/utils/upload';
+import { getCurrentStudentSession } from '@/utils/studentAuth';
 
 export const dynamic = 'force-dynamic';
+
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB
 
 /**
  * POST /api/upload
@@ -11,6 +14,12 @@ export const dynamic = 'force-dynamic';
  */
 export async function POST(request: NextRequest) {
   try {
+    // Without this check anyone could use the class ImgBB / R2 quota as free file hosting.
+    const session = await getCurrentStudentSession();
+    if (!session) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
     const formData = await request.formData();
     const file = formData.get('file');
 
@@ -19,6 +28,10 @@ export async function POST(request: NextRequest) {
         { success: false, error: 'No file provided in FormData (field: file)' },
         { status: 400 }
       );
+    }
+
+    if (file.size > MAX_UPLOAD_BYTES) {
+      return NextResponse.json({ success: false, error: 'File too large (max 25 MB)' }, { status: 413 });
     }
 
     const isImage = file.type.startsWith('image/');
