@@ -81,7 +81,11 @@ export function clearFailures(key: string): void {
 export function isCronAuthorized(request: Request): boolean {
   const secret = process.env.CRON_SECRET;
   if (!secret) {
-    console.warn('[security] CRON_SECRET is not set: cron endpoints are publicly callable.');
+    // Fail closed in production: without a secret anyone could trigger LINE pushes / data cleanup.
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[security] CRON_SECRET is not set: rejecting cron request.');
+      return false;
+    }
     return true;
   }
   const header = request.headers.get('authorization') || '';
