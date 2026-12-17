@@ -39,7 +39,7 @@ export default function ExamTopicsClient({ topics: initialTopics, isLoggedIn, fi
     topicsStr: '',
     mcqCount: 0,
     essayCount: 0,
-    term: '1/69',
+    term: '2/69',
   });
 
   // Lock body scroll when drawer is open
@@ -53,7 +53,7 @@ export default function ExamTopicsClient({ topics: initialTopics, isLoggedIn, fi
   }, [drawerOpen]);
 
   const openAddNew = () => {
-    setFormData({ subject: '', teacher: '', topicsStr: '', mcqCount: 0, essayCount: 0, term: '1/69' });
+    setFormData({ subject: '', teacher: '', topicsStr: '', mcqCount: 0, essayCount: 0, term: '2/69' });
     setErrorMsg('');
     setEditingId('new');
     setDrawerOpen(true);
@@ -74,7 +74,7 @@ export default function ExamTopicsClient({ topics: initialTopics, isLoggedIn, fi
       topicsStr,
       mcqCount: topic.mcq_count || 0,
       essayCount: topic.essay_count || 0,
-      term: topic.term || '1/69',
+      term: topic.term || '2/69',
     });
     setErrorMsg('');
     setEditingId(topic.id);
@@ -163,10 +163,10 @@ export default function ExamTopicsClient({ topics: initialTopics, isLoggedIn, fi
                 <GraduationCap size={48} strokeWidth={1.5} />
               </div>
               <h1 className="text-4xl md:text-6xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-white to-indigo-100 mb-6 drop-shadow-sm leading-tight">
-                เนื้อหาออกสอบ<br className="hidden md:block" />ปลายภาค 1/69
+                เนื้อหาออกสอบ<br className="hidden md:block" />กลางภาค 2/69
               </h1>
               <p className="text-indigo-100 text-lg md:text-xl max-w-2xl mx-auto lg:mx-0 mb-8 font-medium leading-relaxed">
-                รวมหัวข้อสำคัญที่ต้องอ่านเตรียมสอบ ครบทุกวิชา ให้คุณพร้อมสู้ศึกปลายภาคได้อย่างมั่นใจ
+                รวมหัวข้อสำคัญที่ต้องอ่านเตรียมสอบ ครบทุกวิชา ให้คุณพร้อมสู้ศึกกลางภาคได้อย่างมั่นใจ
               </p>
             </div>
 
@@ -226,7 +226,7 @@ export default function ExamTopicsClient({ topics: initialTopics, isLoggedIn, fi
                     </h3>
                     <div className="flex gap-2 flex-wrap">
                       <p className="text-sm font-semibold text-slate-500 bg-slate-100 px-3 py-1 rounded-full inline-block">ครูผู้สอน: {item.teacher}</p>
-                      <p className="text-sm font-semibold text-purple-600 bg-purple-50 px-3 py-1 rounded-full inline-block">เทอม: {item.term || '1/69'}</p>
+                      <p className="text-sm font-semibold text-purple-600 bg-purple-50 px-3 py-1 rounded-full inline-block">เทอม: {item.term || '2/69'}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">

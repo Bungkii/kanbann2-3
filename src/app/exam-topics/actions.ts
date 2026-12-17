@@ -70,7 +70,7 @@ export async function addExamTopic(formData: FormData) {
       topics,
       mcq_count,
       essay_count,
-      term: term || '1/69'
+      term: term || '2/69'
     });
 
   if (error) {
@@ -116,7 +116,7 @@ export async function updateExamTopic(id: string, formData: FormData) {
       topics,
       mcq_count,
       essay_count,
-      term: term || '1/69',
+      term: term || '2/69',
       updated_at: new Date().toISOString()
     })
     .eq('id', id);

@@ -12,8 +12,8 @@ interface ParentCountdownProps {
 
 export default function ParentCountdown({
   targetDate,
-  title = 'นับถอยหลังวันสอบปลายภาค 1/69',
-  subtitle = 'ติดตามกำหนดการสอบปลายภาคของนักเรียนชั้น ม.2/3',
+  title = 'นับถอยหลังวันสอบกลางภาค 2/69',
+  subtitle = 'ติดตามกำหนดการสอบกลางภาคของนักเรียนชั้น ม.2/3',
   variant = 'hero',
 }: ParentCountdownProps) {
   const [mounted, setMounted] = useState(false);

@@ -82,7 +82,7 @@ export default function SummariesPage() {
     role: string;
     canManageAll: boolean;
   } | null>(null);
-  const [finalExamDate, setFinalExamDate] = useState('2026-09-22T00:00:00+07:00');
+  const [finalExamDate, setFinalExamDate] = useState('2026-12-18T00:00:00+07:00');
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const supabase = createClient();
@@ -251,10 +251,10 @@ export default function SummariesPage() {
                 <BookOpen size={48} strokeWidth={1.5} />
               </div>
               <h1 className="text-4xl md:text-6xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-white to-rose-100 mb-6 drop-shadow-sm leading-tight">
-                คลังสรุปสอบ<br className="hidden md:block" />ปลายภาค 1/69
+                คลังสรุปสอบ<br className="hidden md:block" />กลางภาค 2/69
               </h1>
               <p className="text-rose-100 text-lg md:text-xl max-w-2xl mx-auto lg:mx-0 mb-8 font-medium leading-relaxed">
-                จุดรวมสรุปเนื้อหาสอบปลายภาค อ่านฟรี โหลดฟรี เพื่อห้อง 3 ทุกท่าน แชร์สรุปของคุณเพื่อช่วยเพื่อนๆ ได้เลย!
+                จุดรวมสรุปเนื้อหาสอบกลางภาค อ่านฟรี โหลดฟรี เพื่อห้อง 3 ทุกท่าน แชร์สรุปของคุณเพื่อช่วยเพื่อนๆ ได้เลย!
               </p>
             </div>
 
@@ -442,7 +442,7 @@ export default function SummariesPage() {
                           {normalizeSubject(summary.subject)}
                         </span>
                         <span className="bg-sky-50 text-sky-600 text-xs font-semibold px-2.5 py-1 rounded-full">
-                          เทอม {summary.term || '1/69'}
+                          เทอม {summary.term || '2/69'}
                         </span>
                         {summary.uploader_name && (
                           <span className="bg-indigo-50 text-indigo-600 text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1">
