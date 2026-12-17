@@ -1308,7 +1308,7 @@ export default function FundsClient({
                   
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      วันสอบปลายภาค (Final Exam Date)
+                      วันสอบกลางภาค (Final Exam Date)
                     </label>
                     <input 
                       type="date"

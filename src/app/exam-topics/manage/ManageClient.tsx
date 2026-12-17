@@ -29,7 +29,7 @@ export default function ManageClient({ initialTopics }: { initialTopics: ExamTop
     topicsStr: '',
     mcqCount: 0,
     essayCount: 0,
-    term: '1/69'
+    term: '2/69'
   });
 
   const handleEdit = (topic: ExamTopic) => {
@@ -48,14 +48,14 @@ export default function ManageClient({ initialTopics }: { initialTopics: ExamTop
       topicsStr,
       mcqCount: topic.mcq_count || 0,
       essayCount: topic.essay_count || 0,
-      term: topic.term || '1/69'
+      term: topic.term || '2/69'
     });
     setErrorMsg('');
     setIsEditing(topic.id);
   };
 
   const handleAddNew = () => {
-    setFormData({ subject: '', teacher: '', topicsStr: '', mcqCount: 0, essayCount: 0, term: '1/69' });
+    setFormData({ subject: '', teacher: '', topicsStr: '', mcqCount: 0, essayCount: 0, term: '2/69' });
     setErrorMsg('');
     setIsEditing('new');
   };
@@ -288,7 +288,7 @@ export default function ManageClient({ initialTopics }: { initialTopics: ExamTop
                       ครูผู้สอน: {topic.teacher}
                     </span>
                     <span className="text-sm bg-purple-50 border border-purple-100 text-purple-700 px-3 py-1 rounded-full font-semibold">
-                      เทอม: {topic.term || '1/69'}
+                      เทอม: {topic.term || '2/69'}
                     </span>
                     {((topic.mcq_count ?? 0) > 0 || (topic.essay_count ?? 0) > 0) ? (
                       <div className="flex gap-2">

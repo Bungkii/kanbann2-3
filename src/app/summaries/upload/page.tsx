@@ -39,7 +39,7 @@ export default function UploadSummaryPage() {
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState('');
   const [customSubject, setCustomSubject] = useState('');
-  const [term, setTerm] = useState('1/69');
+  const [term, setTerm] = useState('2/69');
   const [uploaderName, setUploaderName] = useState('');
   const [description, setDescription] = useState('');
   const [attachmentType, setAttachmentType] = useState<'file' | 'link'>('file');
@@ -262,7 +262,7 @@ export default function UploadSummaryPage() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 className="w-full px-4 py-3 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500 transition-all"
-                placeholder="เช่น สรุปสูตรคณิต, ตะลุยโจทย์วิทย์, ติวสังคมปลายภาค"
+                placeholder="เช่น สรุปสูตรคณิต, ตะลุยโจทย์วิทย์, ติวสังคมกลางภาค"
                 required
               />
             </div>

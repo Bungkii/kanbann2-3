@@ -41,7 +41,7 @@ export default async function ParentExamsPage() {
   const settings = await getSystemSettings();
   const finalExamDate = settings.final_exam_date
     ? `${settings.final_exam_date}T00:00:00+07:00`
-    : '2026-09-22T00:00:00+07:00';
+    : '2026-12-18T00:00:00+07:00';
 
   // Format topics safely
   const topics: ExamTopic[] = (rawTopics || []).map((topic) => {
@@ -58,7 +58,7 @@ export default async function ParentExamsPage() {
       topics: rawList,
       mcq_count: topic.mcq_count != null ? Number(topic.mcq_count) : 0,
       essay_count: topic.essay_count != null ? Number(topic.essay_count) : 0,
-      term: topic.term || '1/69',
+      term: topic.term || '2/69',
       created_at: topic.created_at || undefined,
       updated_at: topic.updated_at || undefined,
       sanitizedHtml: isHtml ? rawList[0] : null,

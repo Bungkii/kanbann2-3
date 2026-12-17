@@ -43,7 +43,7 @@ export default async function ExamTopicsPage() {
 
 
   const settings = await getSystemSettings();
-  const finalExamDate = settings.final_exam_date ? `${settings.final_exam_date}T00:00:00+07:00` : "2026-09-22T00:00:00+07:00";
+  const finalExamDate = settings.final_exam_date ? `${settings.final_exam_date}T00:00:00+07:00` : "2026-12-18T00:00:00+07:00";
 
   return <ExamTopicsClient topics={safeTops} isLoggedIn={isLoggedIn} finalExamDate={finalExamDate} />;
 }

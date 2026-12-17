@@ -126,7 +126,7 @@ export async function createExamSummary(payload: {
       uploader_id: session.student_id,
       uploader_name: (uploaderName || '').trim() || session.full_name || session.nickname || null,
       attachment_type: attachmentType,
-      term: term || '1/69',
+      term: term || '2/69',
       file_url: isLink ? linkUrl!.trim() : (uploadedUrls[0] || ''),
       file_urls: isLink ? [] : uploadedUrls,
     };
